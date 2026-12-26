@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>বন্ধুদের আড্ডা</title>
+<style>
+html,body{margin:0;height:100%;background:#120818;overflow:hidden;font-family:"Nirmala UI","Noto Sans Bengali",sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+#scene{position:fixed;inset:0}
+#hud{position:fixed;top:0;left:0;right:0;height:50px;background:rgba(10,4,20,.72);color:#fff;font-size:13px;display:flex;justify-content:space-between;align-items:center;padding:0 12px;box-sizing:border-box;pointer-events:none}
+.bar{width:110px;height:8px;background:rgba(255,255,255,.15);border-radius:5px;overflow:hidden;margin-top:3px}
+.bar i{display:block;height:100%;width:100%;transition:width .25s}
+#tag{position:fixed;left:50%;transform:translateX(-50%);top:56px;background:rgba(10,4,20,.8);color:#ffd23f;padding:4px 12px;border-radius:10px;font-size:13px;display:none;pointer-events:none;white-space:nowrap}
+#sub{position:fixed;left:10px;right:10px;top:92px;background:rgba(10,4,20,.92);color:#fff;border:1px solid #ff4fa3;border-radius:12px;padding:10px 14px;font-size:15px;line-height:1.55;display:none;pointer-events:none}
+#sub .spk{display:block;font-size:12px;color:#ff9fd0;margin-bottom:2px}
+#sub.angry{border-color:#ff3b3b;box-shadow:0 0 16px rgba(255,0,0,.4)}
+#flash{position:fixed;inset:0;background:rgba(255,0,0,0);pointer-events:none;transition:background .12s}
+#mute{position:fixed;top:56px;right:8px;width:40px;height:40px;border-radius:50%;border:0;background:rgba(10,4,20,.75);color:#fff;font-size:18px}
+#choices{position:fixed;left:8px;right:8px;bottom:136px;display:none;flex-direction:column;gap:6px}
+#choices button{background:rgba(20,8,35,.96);border:1px solid #ff4fa3;color:#fff;border-radius:10px;padding:11px;text-align:left;font-size:14px;font-family:inherit}
+#choices button.rage{border-color:#ff3b3b}
+#joy{position:fixed;left:18px;bottom:150px;width:100px;height:100px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25)}
+#joyk{position:absolute;left:30px;top:30px;width:40px;height:40px;border-radius:50%;background:rgba(255,79,163,.75)}
+#panel{position:fixed;left:8px;right:8px;bottom:8px;display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:6px}
+#panel button{border:0;border-radius:12px;padding:12px 2px;color:#fff;font-size:13px;font-family:inherit;font-weight:bold;box-shadow:0 3px 0 rgba(0,0,0,.35)}
+#panel button:active{transform:translateY(2px)}
+#panel button:disabled{opacity:.4}
+#pick{position:fixed;inset:0;background:rgba(8,3,16,.94);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;box-sizing:border-box}
+#pick h1{color:#ff4fa3;margin:0 0 6px}
+#pick .who{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:14px 0}
+#pick .who button{background:#2a1740;color:#fff;border:2px solid transparent;border-radius:12px;padding:10px 14px;font-family:inherit;font-size:15px}
+#pick .who button.on{border-color:#ffd23f}
+#pick .go{background:#ff4fa3;color:#fff;border:0;border-radius:12px;padding:12px 26px;font-size:16px;font-family:inherit}
+#over{position:fixed;inset:0;background:rgba(0,0,0,.85);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;box-sizing:border-box}
+#over button{margin-top:14px;background:#ff4fa3;color:#fff;border:0;border-radius:12px;padding:12px 26px;font-size:16px;font-family:inherit}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div id="hud">
+  <div>আড্ডার মেজাজ: <span id="mood">ভালো</span><div class="bar"><i id="barMood" style="background:#4fc3ff"></i></div></div>
+  <div style="text-align:right">তোমার ধৈর্য: <span id="hp">100</span>%<div class="bar"><i id="barHp" style="background:#ff6b6b"></i></div></div>
+</div>
+<div id="tag"></div>
+<div id="flash"></div>
+<button id="mute">🔊</button>
+<div id="sub"></div>
+<div id="choices"></div>
+<div id="joy"><div id="joyk"></div></div>
+<div id="panel">
+  <button id="bGo" style="background:#2e8b57">🚶 যাও</button>
+  <button id="bTalk" style="background:#ff4fa3">💬 কথা বলো</button>
+  <button id="bPunch" style="background:#c0392b" disabled>👊 ঘুষি</button>
+  <button id="bMed" style="background:#2980b9" disabled>🤝 মধ্যস্থতা</button>
+</div>
+<div id="pick">
+  <h1>বন্ধুদের আড্ডা</h1>
+  <div>তুমি কাকে হতে চাও?</div>
+  <div class="who" id="who"></div>
+  <button class="go" id="bStart">শুরু করো</button>
+</div>
+<div id="over"><h1>আড্ডা ভেঙে গেছে</h1><div id="overTxt"></div><button id="bAgain">আবার খেলো</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+
+/* ===== ডেটা ===== */
+const NAMES = ['নাদির', 'মহিন', 'সাইদুল', 'রুবেল', 'সুলাইমান'];
+const COLORS = [
+  { jacket: 0x2f6f73, pants: 0x1d4447, skin: 0xc99a70, hair: 0x161616 },
+  { jacket: 0x7b2d3b, pants: 0x4a1822, skin: 0xb07a52, hair: 0x2a1b48 },
+  { jacket: 0x3b4a7a, pants: 0x252f4f, skin: 0xd9a57c, hair: 0x111111 },
+  { jacket: 0x5c6b2e, pants: 0x363f19, skin: 0x8f5f3e, hair: 0x1c1410 },
+  { jacket: 0x6a3f7f, pants: 0x3f2650, skin: 0xc48c63, hair: 0x0d0d12 }
+];
+const PITCH = [0.8, 0.9, 1.0, 0.85, 1.1];
+const SPOTS = [[-2.6, 1.5], [-1.6, 3.8], [1.6, 3.8], [2.6, 1.5], [0, -0.1]];
+
+const POOLS = {
+  greet: [
+    'এই যে ভাই, অনেকক্ষণ পর দেখা। দোকানের ঝামেলা কতদূর গড়াল?',
+    'আরে, তুই এসেছিস! ভাবলাম আজ আর আসবি না।',
+    'কী খবর? সকাল থেকে তোর মুখটা দেখিনি, একটু মিস করছিলাম।'
+  ],
+  chat: [
+    'গতকাল রাতে ঠিকমতো ঘুমাতে পেরেছিস? আমার তো চোখ জ্বালা করছে।',
+    'ওই নতুন সিনেমাটা দেখেছিস? শেষটা নিয়ে এখনো ভাবছি।',
+    'বাজারে আলু-পেঁয়াজের দাম শুনলাম? মাথা খারাপ হওয়ার জোগাড়।',
+    'ক্যারম খেলা হবে নাকি আজ? একটা হাত হয়ে যাক।',
+    'মনে আছে সেই বৃষ্টির দিনে আমরা সবাই মিলে একটা ছোট বক্সা দাঁড় করিয়েছিলাম?'
+  ],
+  neutral: [
+    'হ্যাঁ ভাই, ঠিক বলেছিস।',
+    'ভালোই চলছে, তুই বল।',
+    'তাই নাকি? এটা তো আমি জানতাম না।',
+    'আচ্ছা, দেখি কী হয়।'
+  ],
+  angry: [
+    'তুই বারবার আমার কথায় বাধা দিচ্ছিস! একটু সম্মান দে।',
+    'শোন, আমার এখন মেজাজ ভালো নেই। আজকের আড্ডা শেষ হওয়ার আগে তুই কিছু একটা বললে ফেলব, আমি জানি।',
+    'সুলাইমান দোকানে খেটে এসেছে, আর তুই ওকে জ্বালাচ্ছিস। ভালো লাগছে না।',
+    'তোর জন্য অপেক্ষা করতে করতে আমার ধৈর্য শেষ হয়ে গেছে। এখন বল, কেন এত দেরি করলি?'
+  ],
+  goodReply: [
+    'ঠিক আছে, তোর কথা শুনে ভালো লাগল। রাগটা একটু কমল।',
+    'ভুল তো মানুষেরই হয়। চল, আবার গল্প করি।',
+    'এইতো, এমনটাই চাচ্ছিলাম।'
+  ],
+  badReply: [
+    'তুই যে এভাবে উল্টো কথা বলবি, আমি ভাবিনি।',
+    'তোর এই স্বভাবটাই আমার সবচেয়ে বিরক্তিকর লাগে, জানিস?',
+    'এভাবে কথা বললে আড্ডা কতক্ষণ টিকবে?'
+  ],
+  mediate: [
+    'হ্যাঁ, ঠিক বলেছিস। সবাই একটু শান্ত হই।',
+    'আচ্ছা, তোর কথাটাও মাথায় রাখলাম। চল, একটা চা খাই।',
+    'তুই মাঝে থাকলে সবসময় একটা সমাধান পাওয়া যায়। ধন্যবাদ।'
+  ],
+  punchedBack: [
+    'তুই আমাকে মারলি! ঠিক আছে, এবার বুঝবি।',
+    'আর একবার হাত তুললে সোজা দোকানের বাইরে।'
+  ],
+  apology: [
+    'আচ্ছা, ভুল হয়েছে আমার। মাফ করে দে ভাই।',
+    'রাগের মাথায় যা করেছি, তার জন্য সরি।'
+  ],
+  hurt: ['উফ! লাগছে রে!', 'আস্তে! ব্যথা পাচ্ছি।']
+};
+
+const ANGER_LIMIT = 55;
+const RAGE_LIMIT = 80;
+const ANGER_CHOICES = [
+  { label: 'দুঃখিত, আমার ভুল হয়েছে।', kind: 'good', mood: 6, anger: -25 },
+  { label: 'তুই কেন এত রেগে যাস?', kind: 'bad', mood: -8, anger: 15 },
+  { label: 'আচ্ছা চল, সবাই একটু ঠান্ডা হই।', kind: 'mediate', mood: 5, anger: -30 }
+];
+
+/* ===== স্টেট ===== */
+const S = {
+  started: false, me: 0, mood: 70, hp: 100, muted: false,
+  friends: [], elapsed: 0, convTimer: 0, convLine: null,
+  choicesOpen: false, lockedTalk: null, fightWith: -1,
+  keys: {}, joy: { x: 0, y: 0 }, lastHit: 0, over: false
+};
+
+/* ===== সাউন্ড (Web Audio) ===== */
+let actx = null;
+function audioInit() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; } }
+  if (actx && actx.state === 'suspended') actx.resume();
+}
+function tone(freq, dur, type, vol, slideTo, delay) {
+  if (!actx || S.muted) return;
+  const t = actx.currentTime + (delay || 0);
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type || 'sine';
+  o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(vol || 0.12, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(actx.destination);
+  o.start(t); o.stop(t + dur + 0.02);
+}
+function noise(dur, vol) {
+  if (!actx || S.muted) return;
+  const len = Math.floor(actx.sampleRate * dur);
+  const buf = actx.createBuffer(1, len, actx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = actx.createBufferSource(), g = actx.createGain();
+  g.gain.value = vol || 0.2;
+  src.buffer = buf; src.connect(g).connect(actx.destination); src.start();
+}
+const sfx = {
+  click() { tone(660, 0.06, 'square', 0.06); },
+  step() { noise(0.04, 0.03); },
+  talk() { tone(260 + Math.random() * 140, 0.06, 'triangle', 0.04); },
+  good() { [523, 659, 784].forEach((f, i) => tone(f, 0.18, 'sine', 0.1, null, i * 0.09)); },
+  bad() { tone(330, 0.35, 'sawtooth', 0.07, 140); },
+  angry() { tone(180, 0.5, 'sawtooth', 0.1, 90); noise(0.15, 0.08); },
+  punch() { noise(0.12, 0.35); tone(120, 0.15, 'square', 0.12, 60); },
+  hurt() { tone(500, 0.2, 'square', 0.08, 200); }
+};
+function voice(text, pitch) {
+  if (S.muted || !('speechSynthesis' in window)) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'bn-BD'; u.pitch = pitch || 1; u.rate = 0.95;
+  speechSynthesis.speak(u);
+}
+document.getElementById('mute').onclick = () => {
+  S.muted = !S.muted;
+  document.getElementById('mute').textContent = S.muted ? '🔇' : '🔊';
+  if (S.muted && 'speechSynthesis' in window) speechSynthesis.cancel();
+};
+
+/* ===== 3D সেটআপ ===== */
+const host = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+host.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x2a1640);
+scene.fog = new THREE.Fog(0x2a1640, 26, 70);
+const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 150);
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+scene.add(new THREE.HemisphereLight(0xffd6e8, 0x2a1638, 0.85));
+const moon = new THREE.DirectionalLight(0xb9c8ff, 0.55);
+moon.position.set(-8, 14, -6); moon.castShadow = true;
+scene.add(moon);
+
+const matCache = {};
+function mat(c) {
+  if (!matCache[c]) matCache[c] = new THREE.MeshLambertMaterial({ color: c, flatShading: true });
+  return matCache[c];
+}
+function box(w, h, d, c, x, y, z, parent) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+  m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true;
+  (parent || scene).add(m); return m;
+}
+function glow(w, h, d, c, x, y, z) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c }));
+  m.position.set(x, y, z); scene.add(m); return m;
+}
+function canvasTex(w, h, fn) {
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+  fn(cv.getContext('2d'), w, h); return new THREE.CanvasTexture(cv);
+}
+
+/* পরিবেশ: দোকানের বাইরে, রাস্তা ও ফুটপাত */
+const grass = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), mat(0x244a33));
+grass.rotation.x = -Math.PI / 2; grass.position.y = -0.02; grass.receiveShadow = true; scene.add(grass);
+const pave = new THREE.Mesh(new THREE.PlaneGeometry(30, 22), mat(0x7d7078));
+pave.rotation.x = -Math.PI / 2; pave.position.set(0, 0, 3); pave.receiveShadow = true; scene.add(pave);
+const road = new THREE.Mesh(new THREE.PlaneGeometry(60, 9), mat(0x2a2a33));
+road.rotation.x = -Math.PI / 2; road.position.set(0, 0.01, 17); road.receiveShadow = true; scene.add(road);
+for (let x = -24; x <= 24; x += 4) box(2, 0.02, 0.25, 0xf2e6c9, x, 0.02, 17);
+
+// দোকান
+box(16, 5.5, 3, 0x9a5a44, 0, 2.75, -6.5);
+box(16.4, 0.4, 3.4, 0x3a2a3a, 0, 5.6, -6.5);
+const signTex = canvasTex(512, 96, (cx, w, h) => {
+  cx.fillStyle = '#2e7d5b'; cx.fillRect(0, 0, w, h);
+  cx.fillStyle = '#ffe9a8'; cx.font = 'bold 56px "Nirmala UI","Noto Sans Bengali",sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText('বন্ধু স্টোর', w / 2, h / 2 + 2);
+});
+const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), new THREE.MeshBasicMaterial({ map: signTex }));
+sign.position.set(0, 4.75, -4.9); scene.add(sign);
+glow(3.6, 2.2, 0.1, 0xffd38a, -4, 2.5, -4.9);
+glow(3.6, 2.2, 0.1, 0xffd38a, 4, 2.5, -4.9);
+box(1.6, 2.6, 0.2, 0x4a2c18, 0, 1.3, -4.85);
+
+// লাইট পোস্ট, গাছ, বেঞ্চ, ফুলের টব
+const pointLights = [];
+for (const L of [{ x: -5.5, z: 6.5 }, { x: 5.5, z: 6.5 }]) {
+  box(0.18, 3.6, 0.18, 0x222233, L.x, 1.8, L.z);
+  glow(0.5, 0.5, 0.5, 0xffe7a0, L.x, 3.8, L.z);
+  const pl = new THREE.PointLight(0xffd27a, 0.9, 9);
+  pl.position.set(L.x, 3.4, L.z); scene.add(pl);
+}
+for (const T of [{ x: -9, z: -1 }, { x: 9, z: -1 }, { x: -10, z: 5 }, { x: 10, z: 5 }]) {
+  box(0.3, 1.3, 0.3, 0x5a3b22, T.x, 0.65, T.z);
+  const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 0), mat(0x2f7a4a));
+  crown.position.set(T.x, 2.0, T.z); crown.castShadow = true; scene.add(crown);
+}
+for (const B of [{ x: -7, z: 3.2 }, { x: 7, z: 3.2 }]) {
+  box(1.8, 0.12, 0.55, 0x7a4a2a, B.x, 0.45, B.z);
+  box(1.8, 0.5, 0.1, 0x7a4a2a, B.x, 0.8, B.z - 0.25);
+  box(0.12, 0.45, 0.5, 0x3a2a2a, B.x - 0.75, 0.22, B.z);
+  box(0.12, 0.45, 0.5, 0x3a2a2a, B.x + 0.75, 0.22, B.z);
+}
+for (const x of [-7, 7]) {
+  box(0.9, 0.5, 0.9, 0x8a4a2a, x, 0.25, -4.4);
+  const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(0.45, 0), mat(0xff7aa8));
+  bloom.position.set(x, 0.85, -4.4); scene.add(bloom);
+}
+
+// আড্ডার টেবিল ও চা-কাপ
+box(1.6, 0.1, 1.6, 0x9a6a3a, 0, 0.8, 1.5);
+box(0.15, 0.8, 0.15, 0x5a3b22, 0, 0.4, 1.5);
+
+/* ===== চরিত্র তৈরি ===== */
+function makeFigure(i) {
+  const c = COLORS[i];
+  const g = new THREE.Group();
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-0.13, 0.55, 0); legR.position.set(0.13, 0.55, 0);
+  box(0.2, 0.55, 0.22, c.pants, 0, -0.27, 0, legL);
+  box(0.2, 0.55, 0.22, c.pants, 0, -0.27, 0, legR);
+  g.add(legL, legR);
+  box(0.5, 0.65, 0.3, c.jacket, 0, 0.9, 0, g);
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.position.set(-0.36, 1.1, 0); armR.position.set(0.36, 1.1, 0);
+  box(0.16, 0.6, 0.18, c.jacket, 0, -0.28, 0, armL);
+  box(0.16, 0.6, 0.18, c.jacket, 0, -0.28, 0, armR);
+  g.add(armL, armR);
+  box(0.36, 0.36, 0.36, c.skin, 0, 1.45, 0, g);
+  box(0.4, 0.14, 0.38, c.hair, 0, 1.66, 0, g);
+  g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  scene.add(g);
+  return { g, legL, legR, armL, armR, body: g.children[2] };
+}
+
+/* ===== নাম-ট্যাগ (শুধু আমার বন্ধুর জন্য দেখানো) ===== */
+function nameSprite(text) {
+  const tex = canvasTex(256, 64, (cx, w, h) => {
+    cx.fillStyle = 'rgba(10,4,20,.75)'; cx.fillRect(0, 0, w, h);
+    cx.fillStyle = '#fff'; cx.font = 'bold 34px "Nirmala UI","Noto Sans Bengali",sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText(text, w / 2, h / 2 + 2);
+  });
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false }));
+  sp.scale.set(1.8, 0.45, 1); sp.position.y = 2.1;
+  return sp;
+}
+
+/* ===== বন্ধুদের তৈরি ===== */
+for (let i = 0; i < 5; i++) {
+  const f = makeFigure(i);
+  const [x, z] = SPOTS[i];
+  f.g.position.set(x, 0, z);
+  f.g.add(nameSprite(NAMES[i]));
+  S.friends.push({
+    i, name: NAMES[i], fig: f, home: { x, z }, pos: { x, z },
+    anger: 10 + Math.random() * 10, hp: 100, hitT: 0, punchT: 0,
+    angerBoost: 0, down: false, angry: false, rage: false,
+    wanderT: Math.random() * 4, targetX: x, targetZ: z
+  });
+}
+const meIdx = () => S.me;
+
+/* ===== খেলোয়াড় ===== */
+function setupPicker() {
+  const who = document.getElementById('who');
+  NAMES.forEach((n, i) => {
+    const b = document.createElement('button');
+    b.textContent = n;
+    if (i === 0) b.classList.add('on');
+    b.onclick = () => {
+      S.me = i;
+      [...who.children].forEach(c => c.classList.remove('on'));
+      b.classList.add('on'); sfx.click();
+    };
+    who.appendChild(b);
+  });
+}
+setupPicker();
+
+/* ===== UI এলিমেন্ট ও রেন্ডার ===== */
+const $ = id => document.getElementById(id);
+const subEl = $('sub'), chEl = $('choices'), tagEl = $('tag'), flashEl = $('flash');
+function showSub(speaker, text, angry, ms) {
+  subEl.className = angry ? 'angry' : '';
+  subEl.innerHTML = '<span class="spk"></span>';
+  subEl.querySelector('.spk').textContent = speaker;
+  subEl.appendChild(document.createTextNode(text));
+  subEl.style.display = 'block';
+  clearTimeout(showSub.t);
+  if (ms) showSub.t = setTimeout(() => { subEl.style.display = 'none'; }, ms);
+}
+function hideSub() { subEl.style.display = 'none'; }
+function flash(color, ms) {
+  flashEl.style.background = color;
+  setTimeout(() => { flashEl.style.background = 'rgba(0,0,0,0)'; }, ms || 120);
+}
+function clearChoices() { chEl.innerHTML = ''; chEl.style.display = 'none'; S.choicesOpen = false; }
+function showChoices(list, onPick, rage) {
+  chEl.innerHTML = '';
+  list.forEach(c => {
+    const b = document.createElement('button');
+    b.textContent = c.label;
+    if (rage) b.classList.add('rage');
+    b.onclick = () => { sfx.click(); clearChoices(); onPick(c); };
+    chEl.appendChild(b);
+  });
+  chEl.style.display = 'flex';
+  S.choicesOpen = true;
+}
+function updateHud() {
+  $('mood').textContent = S.mood > 60 ? 'ভালো' : S.mood > 30 ? 'মাঝারি' : 'খারাপ';
+  $('barMood').style.width = S.mood + '%';
+  $('hp').textContent = Math.round(S.hp);
+  $('barHp').style.width = S.hp + '%';
+  $('barMood').style.background = S.mood > 60 ? '#4fc3ff' : S.mood > 30 ? '#ffd23f' : '#ff4f4f';
+  // অ্যাকশন বোতাম অবস্থা
+  const near = nearestFriend();
+  $('bPunch').disabled = !(S.fightWith >= 0 && near && near.dist < 2.4);
+  $('bMed').disabled = !(S.fightWith >= 0 && near && near.dist < 6);
+}
+
+/* কাছের বন্ধু খোঁজা */
+function nearestFriend() {
+  const me = S.friends[S.me].pos;
+  let best = null;
+  for (const f of S.friends) {
+    if (f.i === S.me) continue;
+    const d = Math.hypot(f.pos.x - me.x, f.pos.z - me.z);
+    if (!best || d < best.dist) best = { f, dist: d };
+  }
+  return best ? { friend: best.f, dist: best.dist } : null;
+}
+
+/* ===== আড্ডার সংলাপ: পালাক্রমে ===== */
+// দুইজন বন্ধু পালা করে কথা বলে; একজন শেষ করলে অন্যজন শুরু করে
+let convQueue = [];
+let convIdx = 0;
+function startConversation(a, b, pool) {
+  const lines = [];
+  const lineCount = 4;
+  for (let k = 0; k < lineCount; k++) {
+    const speaker = k % 2 === 0 ? a : b;
+    lines.push({ who: speaker, text: draw(pool) });
+  }
+  convQueue = lines; convIdx = 0; S.convTimer = 0;
+}
+function drawBag(key) {
+  if (!bags[key] || !bags[key].length) bags[key] = POOLS[key].slice().sort(() => Math.random() - 0.5);
+  return bags[key].pop();
+}
+const bags = {};
+function draw(key) { return drawBag(key); }
+
+function speakLine(fr, text, angry, ms) {
+  showSub(fr.name, text, angry, ms || 3200);
+  sfx.talk();
+  voice(text, PITCH[fr.i]);
+}
+
+/* ===== রাগ ও মারামারি ===== */
+function triggerAngry(f) {
+  f.angry = true;
+  S.mood -= 4;
+  const line = draw('angry');
+  speakLine(f, line, true, 4000);
+  sfx.angry();
+  flash('rgba(255,0,0,.15)', 150);
+  // রাগের অবস্থায় শুধু রাগের অপশন দেখানো হবে
+  setTimeout(() => {
+    if (!f.angry || S.over) return;
+    showAngerChoices(f);
+  }, 1200);
+}
+function showAngerChoices(f) {
+  showChoices(ANGER_CHOICES.map(c => ({ ...c, label: c.label })), c => {
+    const reply = draw(c.kind === 'good' ? 'goodReply' : c.kind === 'mediate' ? 'mediate' : 'badReply');
+    f.anger = Math.max(0, f.anger + c.anger);
+    S.mood = Math.max(0, Math.min(100, S.mood + c.mood));
+    speakLine(f, reply, false, 2800);
+    if (c.kind === 'good') { sfx.good(); }
+    if (c.kind === 'bad') { sfx.bad(); f.anger += 6; }
+    f.angry = f.anger >= ANGER_LIMIT;
+    if (f.anger < ANGER_LIMIT) { f.angry = false; }
+    if (c.kind === 'bad' && f.anger >= RAGE_LIMIT) startFight(f);
+    if (c.kind === 'mediate' && S.fightWith === f.i) { endFight(true); }
+  }, false);
+}
+function startFight(f) {
+  if (f.down || S.fightWith >= 0) return;
+  f.rage = true; f.angry = true;
+  S.fightWith = f.i;
+  speakLine(f, draw('punchedBack'), true, 3200);
+  sfx.angry();
+  tagEl.textContent = '⚠️ ' + f.name + ' তেড়ে আসছে! ঘুষি বা মধ্যস্থতা করো';
+  tagEl.style.display = 'block';
+  flash('rgba(255,0,0,.25)', 250);
+}
+function endFight(mediated) {
+  const f = S.friends[S.fightWith];
+  S.fightWith = -1;
+  tagEl.style.display = 'none';
+  if (!f) return;
+  f.rage = false; f.angry = false;
+  if (mediated) {
+    f.anger = Math.max(0, f.anger - 40);
+    S.mood = Math.min(100, S.mood + 8);
+    speakLine(f, draw('apology'), false, 3200);
+    sfx.good();
+  }
+}
+function punch() {
+  if (S.fightWith < 0) return;
+  const f = S.friends[S.fightWith];
+  const near = nearestFriend();
+  if (!near || near.friend !== f || near.dist > 2.4) return;
+  f.punchT = 0.3;
+  f.hp -= 18;
+  f.anger = Math.max(0, f.anger - 8);
+  f.hitT = 0.25;
+  sfx.punch();
+  speakLine(f, draw('hurt'), false, 1800);
+  flash('rgba(255,255,255,.2)', 90);
+  if (f.hp <= 0) {
+    f.down = true; f.angry = false; f.rage = false;
+    S.fightWith = -1; tagEl.style.display = 'none';
+    speakLine(f, draw('apology'), false, 3500);
+    f.hp = 100; // পরে উঠে দাঁড়ায়, নিয়ম অনুযায়ী
+    f.down = false;
+    f.anger = 20;
+  }
+}
+
+/* ===== খেলোয়াড়ের চলাচল ===== */
+const SPEED = 2.6;
+function moveMe(dt) {
+  const me = S.friends[S.me];
+  let dx = 0, dz = 0;
+  if (S.keys['ArrowLeft'] || S.keys['a']) dx -= 1;
+  if (S.keys['ArrowRight'] || S.keys['d']) dx += 1;
+  if (S.keys['ArrowUp'] || S.keys['w']) dz -= 1;
+  if (S.keys['ArrowDown'] || S.keys['s']) dz += 1;
+  dx += S.joy.x; dz += S.joy.y;
+  const len = Math.hypot(dx, dz);
+  if (len > 0.05) {
+    dx /= Math.max(1, len); dz /= Math.max(1, len);
+    me.pos.x = Math.max(-11, Math.min(11, me.pos.x + dx * SPEED * dt));
+    me.pos.z = Math.max(-4, Math.min(12, me.pos.z + dz * SPEED * dt));
+    me.fig.g.rotation.y = Math.atan2(dx, dz);
+    me.walking = true;
+  } else me.walking = false;
+  me.fig.g.position.set(me.pos.x, 0, me.pos.z);
+}
+
+/* ===== বন্ধুদের চলাচল ও রাগের হিসাব ===== */
+function updateFriend(f, dt, t) {
+  if (f.i === S.me) return;
+  const fig = f.fig;
+  // রাগের অবস্থায় মারামারির দিকে এগোয়
+  if (f.rage) {
+    const me = S.friends[S.me].pos;
+    const dx = me.x - f.pos.x, dz = me.z - f.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 1.6) {
+      f.pos.x += (dx / d) * 1.4 * dt; f.pos.z += (dz / d) * 1.4 * dt;
+    }
+    fig.g.rotation.y = Math.atan2(dx, dz);
+    // কাছে এলে ঘুষি মারে
+    if (d < 2 && t - S.lastHit > 2.4) {
+      S.lastHit = t;
+      S.hp = Math.max(0, S.hp - 10);
+      fig.armR.rotation.x = -1.6;
+      sfx.hurt(); flash('rgba(255,0,0,.25)', 140);
+      S.friends[S.me].hitT = 0.25;
+      speakLine(f, draw('punchedBack'), true, 1800);
+      if (S.hp <= 0) gameOver();
+    }
+  } else {
+    // সাধারণ অবস্থায় আশেপাশে ঘোরে
+    f.wanderT -= dt;
+    if (f.wanderT <= 0) {
+      f.wanderT = 3 + Math.random() * 4;
+      f.targetX = f.home.x + (Math.random() - 0.5) * 1.2;
+      f.targetZ = f.home.z + (Math.random() - 0.5) * 1.2;
+    }
+    const dx = f.targetX - f.pos.x, dz = f.targetZ - f.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > 0.05) {
+      f.pos.x += (dx / d) * 0.6 * dt; f.pos.z += (dz / d) * 0.6 * dt;
+      fig.g.rotation.y = Math.atan2(dx, dz);
+      f.walking = true;
+    } else f.walking = false;
+  }
+  fig.g.position.set(f.pos.x, 0, f.pos.z);
+
+  // রাগ: খেলোয়াড় আড্ডায় অবহেলা করলে বাড়ে
+  const me = S.friends[S.me].pos;
+  const dMe = Math.hypot(f.pos.x - me.x, f.pos.z - me.z);
+  f.anger += (dMe > 4 ? 0.9 : 0.2) * dt + f.angerBoost * dt;
+  f.anger = Math.max(0, Math.min(100, f.anger));
+  if (!f.rage && f.anger >= RAGE_LIMIT && S.fightWith < 0) startFight(f);
+  else if (!f.angry && f.anger >= ANGER_LIMIT && !S.choicesOpen && S.convTimer <= 0 && !f.rage) triggerAngry(f);
+
+  // অ্যানিমেশন
+  const sw = f.walking ? Math.sin(t * 9) * 0.6 : Math.sin(t * 2) * 0.05;
+  fig.legL.rotation.x = sw; fig.legR.rotation.x = -sw;
+  if (f.punchT > 0) { fig.armR.rotation.x = -1.6; f.punchT -= dt; }
+  else if (!f.rage) fig.armR.rotation.x = f.walking ? -sw : 0.1;
+  fig.armL.rotation.x = f.walking ? sw : 0.1;
+  if (f.hitT > 0) {
+    f.hitT -= dt;
+    fig.body.position.x = Math.sin(f.hitT * 60) * 0.12;
+    fig.g.rotation.z = Math.sin(f.hitT * 40) * 0.2;
+  } else { fig.body.position.x = 0; fig.g.rotation.z = 0; }
+}
+
+/* খেলোয়াড়ের নিজের অ্যানিমেশন */
+function animateMe(t, dt) {
+  const f = S.friends[S.me];
+  const fig = f.fig;
+  const sw = f.walking ? Math.sin(t * 9) * 0.6 : 0;
+  fig.legL.rotation.x = sw; fig.legR.rotation.x = -sw;
+  fig.armL.rotation.x = sw;
+  fig.armR.rotation.x = f.walking ? -sw : 0.1;
+  if (f.hitT > 0) {
+    f.hitT -= dt;
+    fig.body.position.x = Math.sin(f.hitT * 60) * 0.12;
+  } else fig.body.position.x = 0;
+}
+
+/* খেলোয়াড়ের ক্যামেরা: জুম আউট, ধীরে অনুসরণ */
+let camTarget = new THREE.Vector3();
+function updateCamera(dt) {
+  const me = S.friends[S.me].pos;
+  const cx = me.x * 0.5, cz = me.z * 0.5 + 6;
+  camTarget.set(cx, 0, cz);
+  camera.position.lerp(new THREE.Vector3(cx, 11, cz + 17), Math.min(1, dt * 2.2));
+  camera.lookAt(cx, 1, cz - 2);
+}
+
+/* ===== আড্ডার মূল লুপ ===== */
+function convoTick(dt) {
+  if (S.fightWith >= 0 || S.choicesOpen) return;
+  S.convTimer -= dt;
+  if (convQueue.length && convIdx < convQueue.length && S.convTimer <= 0) {
+    const ln = convQueue[convIdx++];
+    const f = S.friends[ln.who];
+    speakLine(f, ln.text, false, 2900);
+    S.convTimer = 3.1;
+    if (convIdx >= convQueue.length) convQueue = [];
+  }
+  // সাধারণ আড্ডা: কাছাকাছি দুজন থাকলে তারা কথা বলে
+  if (!convQueue.length && S.convTimer <= -4 && !S.choicesOpen) {
+    const pair = pickPair();
+    if (pair) startConversation(pair[0].i, pair[1].i, 'chat');
+    S.convTimer = 0;
+  }
+}
+function pickPair() {
+  const pool = S.friends.filter(f => f.i !== S.me && !f.angry && !f.rage);
+  if (pool.length < 2) return null;
+  const a = pool[Math.floor(Math.random() * pool.length)];
+  let b = pool[Math.floor(Math.random() * pool.length)];
+  if (a === b) b = pool[(pool.indexOf(a) + 1) % pool.length];
+  return [a, b];
+}
+
+/* ===== আড্ডা শুরু ও "কথা বলো" ===== */
+function talkToNearest() {
+  if (S.choicesOpen || S.fightWith >= 0) return;
+  const near = nearestFriend();
+  if (!near || near.dist > 4) {
+    tagEl.textContent = 'কাছে কাউকে পাচ্ছি না';
+    tagEl.style.display = 'block';
+    setTimeout(() => { if (S.fightWith < 0) tagEl.style.display = 'none'; }, 1400);
+    return;
+  }
+  const f = near.friend;
+  if (f.angry) {
+    showAngerChoices(f);
+    return;
+  }
+  speakLine(f, draw('greet'), false, 3000);
+  sfx.good();
+  S.mood = Math.min(100, S.mood + 3);
+  f.anger = Math.max(0, f.anger - 6);
+  showChoices([
+    { label: 'তুই কেমন আছিস?', kind: 'good', mood: 4, anger: -8 },
+    { label: 'তোর কথা শুনে তো মনে হচ্ছে কিছু একটা হয়েছে।', kind: 'neutral', mood: 0, anger: 0 },
+    { label: 'থাক, আর কথা বলতে চাই না।', kind: 'bad', mood: -4, anger: 6 }
+  ], c => {
+    if (c.kind === 'good') { speakLine(f, draw('goodReply'), false, 2800); sfx.good(); }
+    else if (c.kind === 'neutral') speakLine(f, draw('neutral'), false, 2800);
+    else { speakLine(f, draw('badReply'), false, 2800); sfx.bad(); }
+    S.mood = Math.max(0, Math.min(100, S.mood + c.mood));
+    f.anger = Math.max(0, Math.min(100, f.anger + c.anger));
+  }, false);
+}
+
+/* ===== কন্ট্রোল বোতাম ===== */
+$('bTalk').onclick = () => { audioInit(); talkToNearest(); };
+$('bPunch').onclick = () => { audioInit(); punch(); };
+$('bMed').onclick = () => {
+  audioInit();
+  if (S.fightWith < 0) return;
+  const near = nearestFriend();
+  if (!near || near.dist > 6) return;
+  const f = S.friends[S.fightWith];
+  const line = draw('mediate');
+  speakLine(f, line, false, 3000);
+  S.mood = Math.min(100, S.mood + 6);
+  endFight(true);
+};
+$('bGo').onclick = () => { audioInit(); sfx.step(); tagEl.textContent = 'একটু হাঁটো, বন্ধুদের কাছে যাও'; tagEl.style.display = 'block'; setTimeout(() => tagEl.style.display = 'none', 1400); };
+
+/* কীবোর্ড */
+addEventListener('keydown', e => { S.keys[e.key] = true; });
+addEventListener('keyup', e => { S.keys[e.key] = false; });
+
+/* টাচ জয়স্টিক */
+(function joystick() {
+  const joy = $('joy'), knob = $('joyk');
+  let active = false, cx = 0, cy = 0;
+  const R = 40;
+  const start = e => { active = true; const r = joy.getBoundingClientRect(); cx = r.left + r.width / 2; cy = r.top + r.height / 2; move(e); audioInit(); };
+  const move = e => {
+    if (!active) return;
+    const t = e.touches ? e.touches[0] : e;
+    let dx = t.clientX - cx, dy = t.clientY - cy;
+    const d = Math.hypot(dx, dy);
+    if (d > R) { dx = dx / d * R; dy = dy / d * R; }
+    knob.style.left = (35 + dx) + 'px'; knob.style.top = (35 + dy) + 'px';
+    S.joy.x = dx / R; S.joy.y = dy / R;
+  };
+  const end = () => { active = false; S.joy.x = 0; S.joy.y = 0; knob.style.left = '30px'; knob.style.top = '30px'; };
+  joy.addEventListener('touchstart', start, { passive: true });
+  joy.addEventListener('touchmove', move, { passive: true });
+  joy.addEventListener('touchend', end);
+  joy.addEventListener('mousedown', start);
+  addEventListener('mousemove', move);
+  addEventListener('mouseup', end);
+})();
+
+/* ===== শুরু, শেষ ও পুনরায় খেলা ===== */
+function gameOver() {
+  if (S.over) return;
+  S.over = true;
+  $('overTxt').textContent = 'তোমার ধৈর্য শেষ। ' + NAMES[S.me] + ' বাসায় চলে গেছে।';
+  $('over').style.display = 'flex';
+}
+$('bAgain').onclick = () => location.reload();
+$('bStart').onclick = () => {
+  audioInit();
+  sfx.click();
+  $('pick').style.display = 'none';
+  S.started = true;
+  S.friends.forEach(f => { f.anger = 10 + Math.random() * 10; });
+  setTimeout(() => speakLine(S.friends[S.me], draw('greet'), false, 3200), 300);
+  S.convTimer = 2;
+};
+
+/* ===== অ্যানিমেশন লুপ ===== */
+const clock = new THREE.Clock();
+let elapsed = 0;
+function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, clock.getDelta());
+  elapsed += dt;
+  if (S.started && !S.over) {
+    moveMe(dt);
+    animateMe(elapsed, dt);
+    for (const f of S.friends) updateFriend(f, dt, elapsed);
+    convoTick(dt);
+    // মেজাজ ধীরে কমে, আড্ডায় বাড়ে
+    S.mood = Math.max(0, S.mood - dt * 0.4);
+    updateHud();
+  }
+  updateCamera(dt);
+  renderer.render(scene, camera);
+}
+camera.position.set(0, 11, 23);
+camera.lookAt(0, 1, 4);
+loop();
+})();
+</script>
+</body>
+</html>
